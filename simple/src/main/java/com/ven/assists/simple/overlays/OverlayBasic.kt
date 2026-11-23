@@ -1,7 +1,6 @@
 package com.ven.assists.simple.overlays
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
@@ -29,6 +28,7 @@ import com.blankj.utilcode.util.TimeUtils
 import com.blankj.utilcode.util.ToastUtils
 import com.lzy.okgo.OkGo
 import com.ven.assists.AssistsCore
+import com.ven.assists.GesturePath
 import com.ven.assists.AssistsCore.click
 import com.ven.assists.AssistsCore.getBoundsInScreen
 import com.ven.assists.AssistsCore.longClick
@@ -236,37 +236,37 @@ object OverlayBasic : AssistsServiceListener {
                     btnNotification.setOnClickListener { AssistsCore.notifications() }
 
                     btnPowerDialog.setOnClickListener {
-                        AssistsService.getOrNull()?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+                        AssistsCore.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
 
                     }
                     btnToggleSplitScreen.setOnClickListener {
-                        AssistsService.getOrNull()?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+                        AssistsCore.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
 
                     }
                     btnLockScreen.setOnClickListener {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            AssistsService.getOrNull()?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+                            AssistsCore.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                         } else {
                             "仅支持Android9及以上版本".overlayToast()
                         }
                     }
                     btnTakeScreenshot.setOnClickListener {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            AssistsService.getOrNull()?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+                            AssistsCore.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
                         } else {
                             "仅支持Android9及以上版本".overlayToast()
                         }
                     }
                     btn1.setOnClickListener {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            AssistsService.getOrNull()?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_KEYCODE_HEADSETHOOK)
+                            AssistsCore.performGlobalAction(AccessibilityService.GLOBAL_ACTION_KEYCODE_HEADSETHOOK)
                         } else {
                             "仅支持Android12及以上版本".overlayToast()
                         }
                     }
                     btn2.setOnClickListener {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            AssistsService.getOrNull()?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS)
+                            AssistsCore.performGlobalAction(AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS)
                         } else {
                             "仅支持Android12及以上版本".overlayToast()
                         }
@@ -363,14 +363,7 @@ object OverlayBasic : AssistsServiceListener {
         val path1 = Path()
         path1.addCircle(centerX, centerY, radius1, Path.Direction.CW)
 
-        // 创建两个手势描述
-        val stroke1 = GestureDescription.StrokeDescription(path1, 0, 2000)
-
-        val gestureBuilder = GestureDescription.Builder()
-        gestureBuilder.addStroke(stroke1)
-
-        // 分发手势
-        AssistsCore.dispatchGesture(gestureBuilder.build())
+        AssistsCore.dispatchGesturePaths(listOf(GesturePath(path1, duration = 2000)))
     }
 
     suspend fun performCircularGestureDouble() {
@@ -389,17 +382,9 @@ object OverlayBasic : AssistsServiceListener {
         val path2 = Path()
         path2.addCircle(centerX, centerY, radius2, Path.Direction.CW)
 
-        // 创建两个手势描述
-        val stroke1 = GestureDescription.StrokeDescription(path1, 0, 2000)
-        val stroke2 = GestureDescription.StrokeDescription(path2, 0, 2000)
-
-        // 创建手势构建器并添加两个手势
-        val gestureBuilder = GestureDescription.Builder()
-        gestureBuilder.addStroke(stroke1)
-        gestureBuilder.addStroke(stroke2)
-
-        // 分发手势
-        AssistsCore.dispatchGesture(gestureBuilder.build())
+        AssistsCore.dispatchGesturePaths(
+            listOf(GesturePath(path1, duration = 2000), GesturePath(path2, duration = 2000))
+        )
     }
 
     suspend fun performSnakeGesture() {
@@ -429,12 +414,6 @@ object OverlayBasic : AssistsServiceListener {
             path.lineTo(currentX, currentY)
         }
 
-        // 创建手势描述
-        val stroke = GestureDescription.StrokeDescription(path, 0, 5000) // 5秒完成手势
-        val gestureBuilder = GestureDescription.Builder()
-        gestureBuilder.addStroke(stroke)
-
-        // 分发手势
-        AssistsCore.dispatchGesture(gestureBuilder.build())
+        AssistsCore.dispatchGesturePaths(listOf(GesturePath(path, duration = 5000)))
     }
 }

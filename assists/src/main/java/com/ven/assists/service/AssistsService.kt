@@ -94,6 +94,7 @@ open class AssistsService : AccessibilityService() {
      * @return 是否调用父类的onUnbind方法
      */
     override fun onUnbind(intent: Intent?): Boolean {
+        com.ven.assists.ActionFeedback.clear()
         AssistsWindowManager.onServiceUnbound()
         serviceRef = null
         runCatching { listeners.forEach { it.onUnbind() } }
@@ -104,6 +105,11 @@ open class AssistsService : AccessibilityService() {
      * 服务中断时调用
      * 通知所有监听器服务已中断
      */
+    override fun onDestroy() {
+        com.ven.assists.ActionFeedback.clear()
+        super.onDestroy()
+    }
+
     override fun onInterrupt() {
         runCatching { listeners.forEach { it.onInterrupt() } }
     }

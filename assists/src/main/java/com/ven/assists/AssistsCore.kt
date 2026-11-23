@@ -44,6 +44,7 @@ import com.ven.assists.service.AssistsServiceListener
 import com.ven.assists.utils.CoroutineWrapper
 import com.ven.assists.utils.runMain
 import com.ven.assists.window.AssistsWindowManager
+import com.ven.assists.window.AssistsWindowManager.overlayToast
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -842,9 +843,31 @@ object AssistsCore {
     suspend fun dispatchGesture(
         gesture: GestureDescription,
         nonTouchableWindowDelay: Long = 100,
+    ): Boolean = dispatchGestureWithFeedback(gesture, nonTouchableWindowDelay, emptyList())
+
+    /** 同时构造并派发多条手势路径，反馈使用与手势相同的路径和时间。 */
+    suspend fun dispatchGesturePaths(
+        paths: List<GesturePath>,
+        nonTouchableWindowDelay: Long = 100,
+    ): Boolean = runCatching {
+        if (paths.isEmpty()) return false
+        val copiedPaths = paths.map { GesturePath(Path(it.path), it.startTime, it.duration) }
+        val builder = GestureDescription.Builder()
+        copiedPaths.forEach {
+            builder.addStroke(GestureDescription.StrokeDescription(it.path, it.startTime, it.duration))
+        }
+        val strokes = copiedPaths.map { ActionFeedback.Stroke(it.path, it.startTime, it.duration) }
+        dispatchGestureWithFeedback(builder.build(), nonTouchableWindowDelay, strokes)
+    }.getOrDefault(false)
+
+    private suspend fun dispatchGestureWithFeedback(
+        gesture: GestureDescription,
+        nonTouchableWindowDelay: Long,
+        strokes: List<ActionFeedback.Stroke>,
     ): Boolean {
         return runCatching {
             val completableDeferred = CompletableDeferred<Boolean>()
+            var feedbackId = 0L
 
             val gestureResultCallback = object : AccessibilityService.GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
@@ -855,6 +878,7 @@ object AssistsCore {
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
                     Log.w(LOG_TAG, "[GestureDiag] dispatchGesture onCancelled service=${AssistsService.getOrNull() != null}")
+                    ActionFeedback.finish(feedbackId, false)
                     CoroutineWrapper.launch { AssistsWindowManager.touchableByAll() }
                     completableDeferred.complete(false)
                 }
@@ -863,12 +887,16 @@ object AssistsCore {
                 AssistsWindowManager.nonTouchableByAll()
                 delay(nonTouchableWindowDelay)
                 Log.i(LOG_TAG, "[GestureDiag] dispatchGesture call")
-                runMain { it.dispatchGesture(gesture, gestureResultCallback, null) }
+                runMain {
+                    feedbackId = runCatching { ActionFeedback.gesture(strokes) }.getOrDefault(0L)
+                    it.dispatchGesture(gesture, gestureResultCallback, null)
+                }
             } ?: let {
                 Log.e(LOG_TAG, "[GestureDiag] dispatchGesture skipped: AssistsService is null")
                 return false
             }
             if (!runResult) {
+                ActionFeedback.finish(feedbackId, false)
                 Log.w(LOG_TAG, "[GestureDiag] dispatchGesture returned false (not accepted)")
                 return false
             }
@@ -917,6 +945,7 @@ object AssistsCore {
             val builder = GestureDescription.Builder()
             val strokeDescription = GestureDescription.StrokeDescription(path, startTime, duration)
             val gestureDescription = builder.addStroke(strokeDescription).build()
+            var feedbackId = 0L
             val deferred = CompletableDeferred<Boolean>()
             val runResult = runMain {
                 val svc = AssistsService.getOrNull()
@@ -925,6 +954,7 @@ object AssistsCore {
                     "[GestureDiag] gesture(path) dispatch service=${svc != null} " +
                             "startTime=$startTime duration=$duration",
                 )
+                feedbackId = runCatching { ActionFeedback.gesture(listOf(ActionFeedback.Stroke(path, startTime, duration))) }.getOrDefault(0L)
                 return@runMain svc?.dispatchGesture(
                     gestureDescription,
                     object : AccessibilityService.GestureResultCallback() {
@@ -935,6 +965,7 @@ object AssistsCore {
 
                         override fun onCancelled(gestureDescription: GestureDescription) {
                             Log.w(LOG_TAG, "[GestureDiag] gesture(path) onCancelled")
+                            ActionFeedback.finish(feedbackId, false)
                             deferred.complete(false)
                         }
                     },
@@ -945,6 +976,7 @@ object AssistsCore {
                 }
             }
             if (!runResult) {
+                ActionFeedback.finish(feedbackId, false)
                 Log.w(LOG_TAG, "[GestureDiag] gesture(path) dispatch returned false (not accepted)")
                 return false
             }
@@ -970,6 +1002,7 @@ object AssistsCore {
             val stroke = prevStroke?.continueStroke(path, 0L, duration, willContinue)
                 ?: GestureDescription.StrokeDescription(path, 0L, duration, willContinue)
             val gestureDescription = GestureDescription.Builder().addStroke(stroke).build()
+            var feedbackId = 0L
             val deferred = CompletableDeferred<Boolean>()
             val runResult = runMain {
                 val svc = AssistsService.getOrNull() ?: return@runMain false
@@ -978,6 +1011,7 @@ object AssistsCore {
                     "[GestureDiag] gestureContinue dispatch willContinue=$willContinue " +
                             "duration=$duration prev=${prevStroke != null}",
                 )
+                feedbackId = runCatching { ActionFeedback.gesture(listOf(ActionFeedback.Stroke(path, 0, duration))) }.getOrDefault(0L)
                 svc.dispatchGesture(
                     gestureDescription,
                     object : AccessibilityService.GestureResultCallback() {
@@ -988,6 +1022,7 @@ object AssistsCore {
 
                         override fun onCancelled(gestureDescription: GestureDescription) {
                             Log.w(LOG_TAG, "[GestureDiag] gestureContinue onCancelled")
+                            ActionFeedback.finish(feedbackId, false)
                             deferred.complete(false)
                         }
                     },
@@ -995,6 +1030,7 @@ object AssistsCore {
                 )
             }
             if (!runResult) {
+                ActionFeedback.finish(feedbackId, false)
                 Log.w(LOG_TAG, "[GestureDiag] gestureContinue dispatch returned false (not accepted)")
                 return null
             }
@@ -1027,7 +1063,9 @@ object AssistsCore {
      * @return 点击操作是否成功
      */
     fun AccessibilityNodeInfo.click(): Boolean {
-        return performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val result = performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        runCatching { ActionFeedback.node(getBoundsInScreen(), false, result) }
+        return result
     }
 
     /**
@@ -1035,7 +1073,9 @@ object AssistsCore {
      * @return 长按操作是否成功
      */
     fun AccessibilityNodeInfo.longClick(): Boolean {
-        return performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+        val result = performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+        runCatching { ActionFeedback.node(getBoundsInScreen(), false, result) }
+        return result
     }
 
     /**
@@ -1090,7 +1130,17 @@ object AssistsCore {
                     lastStroke = seg.continueFrom
                 }
             }
-            dispatchGesture(builder.build(), 100L)
+            val strokes = runCatching {
+                val strokes = segments.filter { it.continueFrom == null }.map { segment ->
+                    val path = Path().apply {
+                        moveTo(segment.points[0][0], segment.points[0][1])
+                        segment.points.drop(1).forEach { lineTo(it[0], it[1]) }
+                    }
+                    ActionFeedback.Stroke(path, segment.startTime, segment.duration)
+                }
+                strokes
+            }.getOrDefault(emptyList())
+            dispatchGestureWithFeedback(builder.build(), 100L, strokes)
         }.getOrDefault(false)
     }
 
@@ -1650,8 +1700,7 @@ object AssistsCore {
      * @return 返回操作是否成功
      */
     fun back(): Boolean {
-        return AssistsService.getOrNull()
-            ?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) ?: false
+        return performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
     }
 
     /**
@@ -1659,8 +1708,7 @@ object AssistsCore {
      * @return 返回主屏幕操作是否成功
      */
     fun home(): Boolean {
-        return AssistsService.getOrNull()
-            ?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME) ?: false
+        return performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
     }
 
     /**
@@ -1668,8 +1716,7 @@ object AssistsCore {
      * @return 打开通知栏操作是否成功
      */
     fun notifications(): Boolean {
-        return AssistsService.getOrNull()
-            ?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) ?: false
+        return performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
     }
 
     /**
@@ -1677,8 +1724,31 @@ object AssistsCore {
      * @return 显示最近任务操作是否成功
      */
     fun recentApps(): Boolean {
-        return AssistsService.getOrNull()
-            ?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS) ?: false
+        return performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+    }
+
+    /** 执行系统全局操作，并在启用动作反馈时提示受支持的操作名称。 */
+    fun performGlobalAction(action: Int): Boolean {
+        val service = AssistsService.getOrNull() ?: return false
+        val result = service.performGlobalAction(action)
+        if (ActionFeedback.enabled) {
+            val label = when (action) {
+                AccessibilityService.GLOBAL_ACTION_BACK -> "返回"
+                AccessibilityService.GLOBAL_ACTION_HOME -> "显示桌面"
+                AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS -> "显示通知"
+                AccessibilityService.GLOBAL_ACTION_RECENTS -> "显示最近任务"
+                AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS -> "显示快捷设置"
+                AccessibilityService.GLOBAL_ACTION_POWER_DIALOG -> "显示电源菜单"
+                AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN -> "切换分屏"
+                AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN -> "锁定屏幕"
+                AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT -> "截取屏幕"
+                AccessibilityService.GLOBAL_ACTION_KEYCODE_HEADSETHOOK -> "耳机按键"
+                AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS -> "显示所有应用"
+                else -> null
+            }
+            if (label != null) runCatching { label.overlayToast() }
+        }
+        return result
     }
 
     /**
@@ -1807,12 +1877,14 @@ object AssistsCore {
      */
     fun AccessibilityNodeInfo.setNodeText(text: String?): Boolean {
         text ?: return false
-        return performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundleOf().apply {
+        val result = performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundleOf().apply {
             putCharSequence(
                 AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
                 text
             )
         })
+        runCatching { ActionFeedback.node(getBoundsInScreen(), true, result) }
+        return result
     }
 
     /**
@@ -2496,6 +2568,9 @@ object AssistsCore {
         }
     }
 }
+
+/** 同一次手势中的一条路径，时间单位为毫秒，坐标使用屏幕像素。 */
+data class GesturePath(val path: Path, val startTime: Long = 0, val duration: Long = 300)
 
 /**
  * 一个手势段描述：一条 Path 笔画 + 时长，可选 willContinue 接力到下一段（同一手指不抬起）。

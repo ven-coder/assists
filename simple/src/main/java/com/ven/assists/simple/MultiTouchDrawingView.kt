@@ -14,7 +14,7 @@ class MultiTouchDrawingView @JvmOverloads constructor(
 
     private val paths = mutableMapOf<Int, Path>()
     private val paint = Paint().apply {
-        color = Color.BLACK
+        color = Color.GREEN
         style = Paint.Style.STROKE
         strokeWidth = 5f
         isAntiAlias = true
@@ -91,4 +91,4 @@ class MultiTouchDrawingView @JvmOverloads constructor(
         paint.strokeWidth = width
         invalidate()
     }
-} 
+}
