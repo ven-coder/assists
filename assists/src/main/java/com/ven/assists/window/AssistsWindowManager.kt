@@ -1,6 +1,7 @@
 package com.ven.assists.window
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -36,6 +37,7 @@ import java.util.UUID
  * 浮窗管理器
  * 提供全局浮窗的添加、删除、显示、隐藏等管理功能
  */
+@SuppressLint("StaticFieldLeak")
 object AssistsWindowManager {
     /** 系统窗口管理器 */
     private lateinit var windowManager: WindowManager
