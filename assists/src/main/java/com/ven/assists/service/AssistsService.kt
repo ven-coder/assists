@@ -21,11 +21,23 @@ open class AssistsService : AccessibilityService() {
         @Volatile
         private var serviceRef: AssistsService? = null
 
+        /** 服务是否已完成连接（onServiceConnected 之后为 true，解绑/销毁后为 false） */
+        @Volatile
+        private var connected: Boolean = false
+
         /**
          * 当前已连接的无障碍服务实例（未启动或未连接时为 null）
          */
         @JvmStatic
         fun getOrNull(): AssistsService? = serviceRef
+
+        /**
+         * 当前进程内的无障碍服务是否已真正连接可用。
+         * 与 [com.ven.assists.AssistsCore.isA11yEnabled]（仅检查系统设置）不同，本方法基于服务实际绑定状态，
+         * 可避免「系统设置已开启但服务被系统停止/崩溃」时误判为可用。
+         */
+        @JvmStatic
+        fun isConnected(): Boolean = serviceRef != null && connected
 
         /**
          * 全局服务实例
@@ -62,6 +74,7 @@ open class AssistsService : AccessibilityService() {
     override fun onCreate() {
         super.onCreate()
         serviceRef = this
+        connected = false
     }
 
     /**
@@ -72,6 +85,7 @@ open class AssistsService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         serviceRef = this
+        connected = true
         AssistsWindowManager.init(this)
         runCatching { listeners.forEach { it.onServiceConnected(this) } }
         LogUtils.d(AssistsCore.LOG_TAG, "assists service on service connected")
@@ -84,6 +98,7 @@ open class AssistsService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         serviceRef = this
+        connected = true
         runCatching { listeners.forEach { it.onAccessibilityEvent(event) } }
     }
 
@@ -96,6 +111,7 @@ open class AssistsService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         com.ven.assists.ActionFeedback.clear()
         AssistsWindowManager.onServiceUnbound()
+        connected = false
         serviceRef = null
         runCatching { listeners.forEach { it.onUnbind() } }
         return super.onUnbind(intent)
@@ -107,6 +123,10 @@ open class AssistsService : AccessibilityService() {
      */
     override fun onDestroy() {
         com.ven.assists.ActionFeedback.clear()
+        connected = false
+        if (serviceRef === this) {
+            serviceRef = null
+        }
         super.onDestroy()
     }
 

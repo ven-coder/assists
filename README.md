@@ -77,7 +77,7 @@ Assists 是整条生态的**基础库**：基于 Android 无障碍服务封装�
 | **📜 JS 库** | [**assistsx-js**][assistsx-js-link] | **Web 自动化 JS 库**：节点查找、手势、步骤器……用前端技术栈轻松编写与维护自动化。 |
 | **📂 示例仓库** | [**assists-examples**][assists-examples-link] | **Assists 相关示例项目**：包含**原生自动化**与 **Web 端自动化**示例，即拿即跑。 |
 | **📊 日志节点分析** | **日志节点上报分析系统** | 测试人员可提交**运行日志**与**页面节点信息**，开发基于上报数据分析页面结构、精准定位多设备/多界面 Bug，解决「无日志、无节点难以复现」的痛点。 |
-| **🤖 AI 协作** | [**Assists MCP**][assists-mcp-link] | 凡基于无障碍服务的自动化均可协作；与 AssistsX 搭配可发挥全部潜能（插件创建、逻辑编写、节点分析、Bug 排查）。 |
+| **🤖 AI 协作** | [**Assists MCP**][assists-mcp-link] | [开源][assists-mcp-github-link] MCP Server，凡基于无障碍服务的自动化均可协作；与 AssistsX 搭配可发挥全部潜能（插件创建、逻辑编写、节点分析、Bug 排查）。 |
 
 **推荐路径**：使用 [assistsx-js][assistsx-js-link] 在 Web 端开发自动化 → 在手机安装 [AssistsX][assistsx-link] 运行插件 → 接入 [Assists MCP][assists-mcp-link] 让 AI Agent 协作开发与排障 → 参考 [assists-examples][assists-examples-link] 学习与扩展。
 
@@ -90,6 +90,8 @@ Assists 是整条生态的**基础库**：基于 Android 无障碍服务封装�
 
 与 [AssistsX][assistsx-link] 协作时，可进一步发挥 MCP 的全部潜能：覆盖插件创建、实现与排障，显著提升效率。
 
+**Assists MCP 已开源**：源码托管于 [ven-coder/assists-mcp][assists-mcp-github-link]，支持云端中继与本地 ADB / 局域网连接，欢迎 Star 与参与共建。
+
 | 能力 | 说明 |
 |------|------|
 | **多端 MCP 接入** | 支持 Cursor、Claude Code、Codex、OpenCode 等 MCP 客户端 |
@@ -99,7 +101,8 @@ Assists 是整条生态的**基础库**：基于 Android 无障碍服务封装�
 | **节点读取与分析** | 原生无障碍服务节点读取与逻辑分析 |
 | **异常与 Bug 排查** | 运行异常分析与问题定位 |
 
-**详细介绍及配置教程** → [https://assists.cn/mcp][assists-mcp-link]
+**详细介绍及配置教程** → [https://assists.cn/mcp][assists-mcp-link]  
+**GitHub 源码** → [https://github.com/ven-coder/assists-mcp][assists-mcp-github-link]
 
 ## 📋 核心能力
 
@@ -228,6 +231,7 @@ Copyright © 2025 [ven-coder][profile-link]
 [assistsx-js-link]: https://github.com/ven-coder/assistsx-js
 [assistsx-link]: https://github.com/ven-coder/assistsx
 [assists-mcp-link]: https://assists.cn/mcp
+[assists-mcp-github-link]: https://github.com/ven-coder/assists-mcp
 [assists-examples-link]: https://github.com/ven-coder/assists-examples
 [api-reference]: https://github.com/ven-coder/assists/blob/master/API_REFERENCE.md
 [changelog]: CHANGELOG.md

@@ -330,6 +330,10 @@ object AssistsCore {
     /**
      * 可靠判断本应用的无障碍服务是否已在系统设置中开启（用户已为该组件打开无障碍）。
      *
+     * 注意：本方法只反映「系统设置中已启用」，不保证服务当前实际已连接（例如服务崩溃/被系统停止时，
+     * 设置中的启用项仍可能存在）。需要判断是否真正可用请使用 [getA11yState] 并检查是否为
+     * [A11yState.Connected]。
+     *
      * 与 [isAccessibilityServiceEnabled] 不同：后者依赖 [android.view.accessibility.AccessibilityNodeInfo]
      * 活动窗口根节点，在无焦点窗口、锁屏或界面切换时 [AccessibilityService.getRootInActiveWindow] 常为 null，
      * 易被误判为未开启。本方法依据无障碍总开关、[Settings.Secure] 已启用组件列表，以及
@@ -372,6 +376,55 @@ object AssistsCore {
             if (isAccessibilityServiceAssignable(name, serviceClass)) return true
         }
         return false
+    }
+
+    /**
+     * 本应用无障碍服务的实际可用状态。
+     *
+     * 与仅读取系统设置的 [isA11yEnabled] 不同，本方法区分「系统设置已开启但服务未连接」的场景：
+     * 服务进程崩溃、被系统停止或异常未绑定时，系统设置中的启用项仍可能保留，此时返回
+     * [A11yState.EnabledNotConnected]，便于 UI 明确提示用户重新开启服务。
+     */
+    enum class A11yState {
+        /** 无障碍总开关关闭，或系统设置中未启用本应用的无障碍服务 */
+        Disabled,
+
+        /** 系统设置中已启用本应用的无障碍服务，但当前进程内服务未真正连接 */
+        EnabledNotConnected,
+
+        /** 系统设置已启用且服务已真正连接，可正常使用 */
+        Connected,
+
+        /** 读取无障碍状态失败，无法确定 */
+        Unknown,
+    }
+
+    /**
+     * 获取本应用无障碍服务的实际可用状态。
+     *
+     * 综合 [isA11yEnabled]（系统设置启用状态）与 [AssistsService.isConnected]（进程内服务连接状态）判断；
+     * 读取过程中出现异常时返回 [A11yState.Unknown]。
+     *
+     * @param context 用于读取系统设置；省略时使用 [init] 传入的 [Application] 的 applicationContext
+     * @param serviceClass 期望的无障碍服务基类；子类实例在系统中启用时同样视为本应用服务
+     */
+    @JvmOverloads
+    fun getA11yState(
+        context: Context = requireInitApplicationContext("getA11yState"),
+        serviceClass: Class<out AccessibilityService> = AssistsService::class.java,
+    ): A11yState {
+        return try {
+            if (!isA11yEnabled(context, serviceClass)) {
+                A11yState.Disabled
+            } else if (AssistsService.isConnected()) {
+                A11yState.Connected
+            } else {
+                A11yState.EnabledNotConnected
+            }
+        } catch (e: Exception) {
+            LogUtils.e(e)
+            A11yState.Unknown
+        }
     }
 
     /** 无障碍功能总开关是否打开 */
